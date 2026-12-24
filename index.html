@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>08 IMD Material Manager</title>
 <meta name="description" content="Material received, used and given records with current stock for 08 IMD.">
+<meta name="theme-color" content="#123a5f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="08 IMD">
+
 <style>
   :root{
     --navy:#123a5f; --navy2:#0d2c49; --teal:#0e7c7b; --teal-dark:#0a5f5e;
@@ -2067,5 +2075,6 @@ try { remembered = localStorage.getItem(UNLOCK_KEY) === "1"; } catch (e) { remem
 if (remembered) unlockApp();
 else $("passwordInput").focus();
 </script>
+<script>if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 </body>
 </html>
