@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>08 IMD Material Manager</title>
 <meta name="description" content="Material received, used and given records with current stock for 08 IMD.">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{
     --navy:#123a5f; --navy2:#0d2c49; --teal:#0e7c7b; --teal-dark:#0a5f5e;
@@ -44,18 +43,20 @@
   .btn-navy{background:var(--navy);color:#fff;}
   .btn-ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line);}
   .btn-danger{background:var(--red-bg);color:var(--red);}
+  .btn-danger-solid{background:var(--red);color:#fff;}
   .btn-block{width:100%;}
   .btn:disabled{opacity:.55;cursor:wait;}
+  .btn-sm{padding:9px 14px;font-size:14px;border-radius:9px;}
 
   /* ---------- App frame ---------- */
   header.appbar{background:linear-gradient(120deg,var(--navy2),var(--navy));color:#fff;
     padding:16px 20px 0; position:sticky; top:0; z-index:40; box-shadow:var(--shadow);}
   .appbar-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto;}
   .appbar h1{font-size:20px;margin:0;}
-  .appbar .sub{font-size:13px;color:#bcd2e4;margin-top:2px;}
   #lockBtn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);
-    border-radius:9px;padding:8px 16px;font-weight:700;font-size:14px;flex:none;}
+    border-radius:9px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;flex:none;padding:0;}
   #lockBtn:hover{background:rgba(255,255,255,.25);}
+  #lockBtn svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
   nav.tabs{display:flex;gap:4px;max-width:1100px;margin:14px auto 0;overflow-x:auto;scrollbar-width:none;}
   nav.tabs::-webkit-scrollbar{display:none;}
   nav.tabs button{background:none;border:none;color:#bcd2e4;font-weight:700;font-size:15px;
@@ -74,6 +75,8 @@
   #banner.error{display:block;background:var(--red-bg);color:var(--red);border:1px solid #f5b5b0;}
   #banner.success{display:block;background:var(--green-bg);color:var(--green);border:1px solid #8fe3b0;}
   #banner.info{display:block;background:#e0eefb;color:var(--navy2);border:1px solid #a9cdec;}
+  #offlineBanner{display:none;border-radius:12px;padding:13px 16px;margin-bottom:16px;font-size:15px;font-weight:600;background:var(--amber-bg);color:var(--amber);border:1px solid #f2d492;}
+  #offlineBanner.show{display:block;}
 
   /* ---------- Dashboard ---------- */
   .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:18px;}
@@ -119,46 +122,66 @@
   .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:12px;}
   .detail-grid .d-lbl{color:var(--muted);font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
   .detail-grid .d-val{font-size:16px;font-weight:700;margin-top:2px;overflow-wrap:anywhere;}
-  .detail-photo{max-width:100%;max-height:340px;border-radius:12px;display:block;margin:6px 0 12px;}
   .detail-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px;}
-  .btn-sm{padding:9px 14px;font-size:14px;border-radius:9px;}
   .hist-line{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;padding:10px 4px;border-bottom:1px solid var(--line);font-size:15px;}
   .hist-line:last-child{border-bottom:none;}
   .hist-line .h-date{color:var(--muted);font-weight:600;white-space:nowrap;}
   .hist-line .h-meta{color:var(--muted);font-size:13.5px;width:100%;}
+  .gallery{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 12px;}
+  .gallery-item{position:relative;width:104px;}
+  .gallery-item img{width:104px;height:104px;object-fit:cover;border-radius:12px;display:block;cursor:pointer;background:#e6eef4;}
+  .gallery-remove{position:absolute;top:5px;right:5px;width:28px;height:28px;border:none;border-radius:50%;
+    background:rgba(180,35,24,.92);color:#fff;font-weight:800;line-height:1;padding:0;}
 
   /* ---------- History ---------- */
+  .month-heading{font-size:17px;color:var(--navy2);margin:20px 2px 10px;}
+  .month-heading:first-child{margin-top:2px;}
+  .history-hint{color:var(--muted);font-size:13px;margin:0 2px 12px;}
   .entry-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
-    padding:14px 16px;margin-bottom:12px;display:flex;gap:14px;align-items:flex-start;}
+    padding:14px 16px;margin-bottom:12px;display:flex;gap:14px;align-items:flex-start;cursor:pointer;user-select:none;}
   .entry-main{flex:1;min-width:0;}
   .entry-title{font-weight:700;font-size:16px;overflow-wrap:anywhere;}
   .entry-meta{color:var(--muted);font-size:13.5px;margin-top:3px;overflow-wrap:anywhere;}
   .entry-side{text-align:right;flex:none;}
   .entry-side .q{font-size:19px;font-weight:800;color:var(--navy2);}
   .entry-btns{display:flex;gap:7px;margin-top:8px;justify-content:flex-end;}
+  .danger-zone{border:1.5px solid #f5b5b0;}
+  .danger-zone h2{color:var(--red);}
+  .danger-zone p{color:var(--muted);margin:0 0 12px;font-size:14.5px;}
 
-  /* ---------- Form ---------- */
-  .form-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;max-width:680px;margin:0 auto;}
-  .form-card h2{margin:0 0 16px;color:var(--navy2);font-size:19px;}
+  /* ---------- Form / modals ---------- */
+  .modal-overlay{position:fixed;inset:0;background:rgba(13,44,73,.55);z-index:80;
+    display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:22px 14px;}
+  .modal-card{background:var(--card);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.35);
+    width:100%;max-width:680px;padding:22px;margin:auto 0;}
+  .modal-card.small{max-width:430px;}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;}
+  .modal-head h2{margin:0;color:var(--navy2);font-size:19px;}
+  .modal-close{background:#eef3f7;border:none;width:38px;height:38px;border-radius:50%;
+    font-size:19px;font-weight:800;color:var(--navy);flex:none;line-height:1;}
+  .modal-msg{color:var(--ink);font-size:15px;margin:0 0 14px;white-space:pre-line;}
+  .modal-error{color:var(--red);font-size:14px;font-weight:600;min-height:20px;margin:8px 0 2px;}
+  .modal-btns{display:flex;gap:10px;margin-top:16px;}
+  .modal-btns .btn{flex:1;padding:13px;}
   .type-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px;}
   .type-seg label{border:1.5px solid var(--line);border-radius:11px;padding:12px 6px;text-align:center;
-    font-weight:700;font-size:15px;cursor:pointer;background:#fff;}
+    font-weight:700;font-size:15px;cursor:pointer;background:#fff;position:relative;}
   .type-seg input{position:absolute;opacity:0;pointer-events:none;}
   .type-seg label.sel-received{background:var(--green-bg);border-color:var(--green);color:var(--green);}
   .type-seg label.sel-used{background:#e0eefb;border-color:var(--navy);color:var(--navy);}
   .type-seg label.sel-given{background:var(--amber-bg);border-color:var(--amber);color:var(--amber);}
   .field{margin-bottom:15px;}
   .field label{display:block;font-weight:700;font-size:14px;margin-bottom:6px;color:var(--navy2);}
-  .field input[type=text],.field input[type=number],.field input[type=date],
+  .field input[type=text],.field input[type=number],.field input[type=date],.field input[type=password],
   .field select,.field textarea{width:100%;padding:12px 13px;border:1.5px solid var(--line);
     border-radius:10px;background:#fff;font-size:16px;}
   .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--teal);}
   .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
   .check-row{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;padding:6px 0;}
   .check-row input{width:20px;height:20px;accent-color:var(--teal);}
-  .photo-preview{max-width:220px;max-height:220px;border-radius:12px;display:block;margin:8px 0;}
   .form-btns{display:flex;gap:10px;margin-top:20px;}
   .form-btns .btn-primary{flex:1;padding:14px;font-size:16px;}
+  #photoViewerImg{max-width:100%;max-height:72dvh;border-radius:12px;display:block;margin:0 auto;}
 
   #fab{position:fixed;right:20px;bottom:24px;z-index:50;background:var(--teal);color:#fff;border:none;
     border-radius:999px;padding:16px 24px;font-size:16.5px;font-weight:800;
@@ -170,10 +193,10 @@
     .appbar h1{font-size:17px;}
     main{padding:16px 12px 110px;}
     .stat .num{font-size:26px;}
-    .field-row{grid-template-columns:1fr 1fr;}
     .stock-head{padding:12px;}
     #fab{right:16px;bottom:18px;padding:15px 21px;}
     .toolbar .btn{flex:1;}
+    .modal-card{padding:18px 16px;}
   }
 </style>
 </head>
@@ -200,23 +223,22 @@
 <div id="appScreen" class="hidden">
   <header class="appbar">
     <div class="appbar-row">
-      <div>
-        <h1>08 IMD Material Manager</h1>
-        <div class="sub">Received &middot; Used in my site &middot; Given to other sites &middot; Current stock</div>
-      </div>
-      <button id="lockBtn" type="button">Lock</button>
+      <h1>08 IMD Material Manager</h1>
+      <button id="lockBtn" type="button" aria-label="Logout" title="Logout">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
     </div>
     <nav class="tabs" id="tabBar">
       <button type="button" data-page="0" class="active">Dashboard</button>
       <button type="button" data-page="1">Current Stock</button>
       <button type="button" data-page="2">History</button>
-      <button type="button" data-page="3">Add Entry</button>
     </nav>
   </header>
 
   <main id="mainArea">
     <div class="page-dots" id="pageDots"></div>
     <div class="swipe-hint">Swipe left or right to change page</div>
+    <div id="offlineBanner" role="alert">Offline copy - showing saved data. New entries are saved on this computer only.</div>
     <div id="banner" role="alert"></div>
 
     <!-- Dashboard -->
@@ -246,8 +268,8 @@
           <option value="remainingDesc">Sort: Remaining (high first)</option>
           <option value="lastDate">Sort: Last entry date</option>
         </select>
-        <button type="button" class="btn btn-ghost" id="addReceivedStockBtn">+ Add Received Material</button>
-        <button type="button" class="btn btn-navy" id="exportStockBtn">Export Stock CSV</button>
+        <button type="button" class="btn btn-navy" id="exportStockBtn">Export Excel</button>
+        <button type="button" class="btn btn-ghost" id="importStockBtn">Import Excel</button>
       </div>
       <div id="stockList"></div>
     </section>
@@ -263,135 +285,208 @@
           <option value="given">Given to other site</option>
         </select>
         <input type="month" id="historyMonth" aria-label="Filter by month">
-        <button type="button" class="btn btn-ghost" id="addReceivedHistoryBtn">+ Add Received Material</button>
-        <button type="button" class="btn btn-navy" id="exportEntriesBtn">Export Entries CSV</button>
+        <button type="button" class="btn btn-navy" id="exportEntriesBtn">Export Excel</button>
+        <button type="button" class="btn btn-ghost" id="importEntriesBtn">Import Excel</button>
       </div>
+      <p class="history-hint">Double tap / double click a card to show Edit and Delete.</p>
       <div id="historyList"></div>
-    </section>
-
-    <!-- Add / Edit Entry -->
-    <section class="page" id="page-add">
-      <div class="form-card">
-        <h2 id="formTitle">Add Entry</h2>
-        <form id="entryForm" autocomplete="off">
-          <div class="type-seg" id="typeSeg">
-            <label data-type="received"><input type="radio" name="entryType" value="received">Received</label>
-            <label data-type="used"><input type="radio" name="entryType" value="used">Used</label>
-            <label data-type="given"><input type="radio" name="entryType" value="given">Given</label>
-          </div>
-
-          <div class="field-row">
-            <div class="field">
-              <label for="fDate">Date</label>
-              <input type="date" id="fDate" required>
-            </div>
-            <div class="field">
-              <label for="fQty">Quantity</label>
-              <input type="number" id="fQty" min="0" step="any" inputmode="decimal" required placeholder="0">
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="fMaterial">Material</label>
-            <input type="text" id="fMaterial" list="materialSuggestions" required placeholder="Type material name (new name is OK)">
-            <datalist id="materialSuggestions"></datalist>
-          </div>
-
-          <div class="field-row">
-            <div class="field">
-              <label for="fModel">Model / Specification</label>
-              <input type="text" id="fModel" placeholder="Model number">
-            </div>
-            <div class="field">
-              <label for="fUnit">Unit</label>
-              <input type="text" id="fUnit" value="Nos">
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="fPerson" id="personLabel">Received by</label>
-            <input type="text" id="fPerson" list="personSuggestions" placeholder="Person name">
-            <datalist id="personSuggestions"></datalist>
-          </div>
-
-          <div class="field hidden" id="areaField">
-            <label for="fArea">Area used in my site</label>
-            <input type="text" id="fArea" placeholder="Where was it used?">
-          </div>
-
-          <div id="givenFields" class="hidden">
-            <div class="field-row">
-              <div class="field">
-                <label for="fSite">Given to site</label>
-                <select id="fSite">
-                  <option value="24 IMD">24 IMD</option>
-                  <option value="54 IMD">54 IMD</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div class="field hidden" id="otherSiteField">
-                <label for="fOtherSite">Other site name</label>
-                <input type="text" id="fOtherSite" placeholder="Site name">
-              </div>
-            </div>
-            <div class="field">
-              <label for="fPurpose">Purpose</label>
-              <input type="text" id="fPurpose" placeholder="What is it for?">
-            </div>
-          </div>
-
-          <label class="check-row hidden" id="notInListRow">
-            <input type="checkbox" id="fNotInList">
-            <span>Not in In list (this material was not in the Received list)</span>
-          </label>
-
-          <div class="field">
-            <label for="fNote">Note</label>
-            <textarea id="fNote" rows="2" placeholder="Any note"></textarea>
-          </div>
-
-          <div class="field">
-            <label>Material photo</label>
-            <img id="formPhotoPreview" class="photo-preview hidden" alt="Material photo">
-            <div class="detail-actions" style="margin-top:0">
-              <label class="btn btn-ghost btn-sm" for="fPhoto" style="cursor:pointer">Add / Replace Photo</label>
-              <input type="file" id="fPhoto" accept="image/*" class="hidden">
-              <button type="button" class="btn btn-danger btn-sm hidden" id="formPhotoRemoveBtn">Remove Photo</button>
-            </div>
-          </div>
-
-          <div class="form-btns">
-            <button type="button" class="btn btn-ghost hidden" id="cancelEditBtn">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="saveBtn">Save Entry</button>
-          </div>
-        </form>
+      <div class="card danger-zone">
+        <h2>Master Reset</h2>
+        <p>Clear all material records and photos. An Excel backup file will download automatically before anything is cleared. Password confirmation is required.</p>
+        <button type="button" class="btn btn-danger-solid" id="masterResetBtn">Master Reset - Clear All Records</button>
       </div>
     </section>
   </main>
 
   <button id="fab" type="button">+ Add Entry</button>
-  <footer>08 IMD Material Manager &middot; Data is saved in the database and is the same on phone and computer.</footer>
+  <footer id="footerNote">08 IMD Material Manager &middot; Data is saved in the database and is the same on phone and computer.</footer>
 </div>
+
+<!-- ============ ADD / EDIT DIALOG ============ -->
+<div id="entryModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="formTitle">Add Entry</h2>
+      <button type="button" class="modal-close" id="entryModalClose" aria-label="Close">&times;</button>
+    </div>
+    <form id="entryForm" autocomplete="off">
+      <div class="type-seg" id="typeSeg">
+        <label data-type="received"><input type="radio" name="entryType" value="received">Received</label>
+        <label data-type="used"><input type="radio" name="entryType" value="used">Used</label>
+        <label data-type="given"><input type="radio" name="entryType" value="given">Given</label>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="fDate">Date</label>
+          <input type="date" id="fDate" required>
+        </div>
+        <div class="field">
+          <label for="fQty">Quantity</label>
+          <input type="number" id="fQty" min="0" step="any" inputmode="decimal" required placeholder="0">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fMaterialSelect">Material</label>
+        <select id="fMaterialSelect" required></select>
+      </div>
+
+      <div id="newMaterialFields" class="hidden">
+        <div class="field">
+          <label for="fMaterial">New material name</label>
+          <input type="text" id="fMaterial" placeholder="Type the new material name">
+        </div>
+        <div class="field">
+          <label for="fModel">Model / Specification</label>
+          <input type="text" id="fModel" placeholder="Model number">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fUnit">Unit</label>
+        <input type="text" id="fUnit" value="Nos">
+      </div>
+
+      <div class="field">
+        <label for="fPerson" id="personLabel">Received by</label>
+        <input type="text" id="fPerson" list="personSuggestions" placeholder="Person name">
+        <datalist id="personSuggestions"></datalist>
+      </div>
+
+      <div class="field hidden" id="areaField">
+        <label for="fArea">Area used in my site</label>
+        <input type="text" id="fArea" placeholder="Where was it used?">
+      </div>
+
+      <div id="givenFields" class="hidden">
+        <div class="field-row">
+          <div class="field">
+            <label for="fSite">Given to site</label>
+            <select id="fSite">
+              <option value="24 IMD">24 IMD</option>
+              <option value="54 IMD">54 IMD</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field hidden" id="otherSiteField">
+            <label for="fOtherSite">Other site name</label>
+            <input type="text" id="fOtherSite" placeholder="Site name">
+          </div>
+        </div>
+        <div class="field">
+          <label for="fPurpose">Purpose</label>
+          <input type="text" id="fPurpose" placeholder="What is it for?">
+        </div>
+      </div>
+
+      <label class="check-row hidden" id="notInListRow">
+        <input type="checkbox" id="fNotInList">
+        <span>Not in In list (this material was not in the Received list)</span>
+      </label>
+
+      <div class="field">
+        <label for="fNote">Note</label>
+        <textarea id="fNote" rows="2" placeholder="Any note"></textarea>
+      </div>
+
+      <div class="field">
+        <label>Material photos</label>
+        <div id="formPhotoGallery" class="gallery"></div>
+        <div class="detail-actions" style="margin-top:0">
+          <label class="btn btn-ghost btn-sm" for="fPhoto" style="cursor:pointer">Add Photos</label>
+          <input type="file" id="fPhoto" accept="image/*" multiple class="hidden">
+        </div>
+      </div>
+
+      <div class="modal-error" id="formError" role="alert"></div>
+      <div class="form-btns">
+        <button type="button" class="btn btn-ghost" id="cancelEditBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">Save Entry</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ PASSWORD CONFIRM DIALOG ============ -->
+<div id="passwordModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="passwordModalTitle">
+  <div class="modal-card small">
+    <div class="modal-head">
+      <h2 id="passwordModalTitle">Confirm Password</h2>
+      <button type="button" class="modal-close" id="passwordModalClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="modal-msg" id="passwordModalMsg"></p>
+    <form id="passwordModalForm" autocomplete="off">
+      <div class="field">
+        <label for="passwordModalInput">Password</label>
+        <input type="password" id="passwordModalInput" placeholder="Enter password" autocomplete="current-password">
+      </div>
+      <div class="modal-error" id="passwordModalError" role="alert"></div>
+      <div class="modal-btns">
+        <button type="button" class="btn btn-ghost" id="passwordModalCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="passwordModalConfirm">Confirm</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ CONFIRM DIALOG (import etc.) ============ -->
+<div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+  <div class="modal-card small">
+    <div class="modal-head">
+      <h2 id="confirmModalTitle">Confirm</h2>
+      <button type="button" class="modal-close" id="confirmModalClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="modal-msg" id="confirmModalMsg"></p>
+    <div class="modal-btns">
+      <button type="button" class="btn btn-ghost" id="confirmModalCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmModalOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PHOTO VIEWER ============ -->
+<div id="photoViewer" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="photoViewerTitle">Photo</h2>
+      <button type="button" class="modal-close" id="photoViewerClose" aria-label="Close">&times;</button>
+    </div>
+    <img id="photoViewerImg" alt="Material photo">
+  </div>
+</div>
+
+<input type="file" id="importFile" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="hidden">
 
 <script>
 "use strict";
 const SUPABASE_URL = "https://bmmnccjrrlhmbniuhtpe.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtbW5jY2pycmxobWJuaXVodHBlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5ODI0OTMsImV4cCI6MjExMzU1ODQ5M30.q-5Dx0lRLCGwT5z0wxjuG8F5kQhxtpGemOAE5pIMk-Y";
-const PASSWORD_HASH = "390fc436b0c3391af9b619481fba5878a88d09419b1e4b2cea29227c844fb6d0";
-const UNLOCK_KEY = "imd_material_manager_unlocked_v1";
-const PAGES = ["dashboard", "stock", "history", "add"];
+const PASSWORD_HASH = "1e85f85d03d592d015c259a33711b0accd9052259a4e05320b578062190a27f5";
+const PASSWORD_FNV = 0x87e729bd;
+const UNLOCK_KEY = "imd_material_manager_unlocked_v2";
+const OLD_UNLOCK_KEY = "imd_material_manager_unlocked_v1";
+const OFFLINE_COPY = false;
+const OFFLINE_ENTRIES_KEY = "imd_material_manager_offline_entries_v1";
+const OFFLINE_PHOTOS_KEY = "imd_material_manager_offline_photos_v1";
+const EMBEDDED_ENTRIES = [];
+const EMBEDDED_PHOTOS = {};
+const PAGES = ["dashboard", "stock", "history"];
+const INACTIVITY_MS = 25000;
 
-let db = null;
 let entries = [];
-let photos = {};            // material_key -> data_url
+let photos = {};            // material_key -> array of data_urls
 let currentPage = 0;
 let editingId = null;
-let expandedKey = null;     // stock item key currently expanded
+let expandedKey = null;
 let expandedMode = null;    // "details" | "history"
-let formPhotoData = null;   // pending resized data_url from the form
-let formPhotoRemove = false;
-let formPhotoTouched = false;
+let revealedEntryId = null; // history card showing Edit/Delete
+let formPhotos = [];        // pending photo array in the entry dialog
+let formPhotosTouched = false;
 let loaded = false;
+let unlocked = false;
+let offlineMode = false;
+let inactivityTimer = null;
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v == null ? "" : v)
@@ -414,6 +509,17 @@ const todayISO = () => {
 };
 const typeLabel = (t) => t === "received" ? "Received" : t === "used" ? "Used" : "Given";
 const personLabelFor = (t) => t === "received" ? "Received by" : t === "used" ? "Used by" : "Given by";
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function monthLabel(ym) {
+  const p = String(ym).split("-");
+  const m = parseInt(p[1], 10);
+  return (m >= 1 && m <= 12 ? MONTH_NAMES[m - 1] : ym) + " " + p[0];
+}
+function hashCode(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
+  return h;
+}
 
 function showBanner(kind, msg) {
   const b = $("banner");
@@ -423,10 +529,21 @@ function showBanner(kind, msg) {
 }
 function clearBanner() { const b = $("banner"); b.className = ""; b.textContent = ""; }
 
-/* ================= Login ================= */
+/* ================= Password ================= */
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function verifyPassword(raw) {
+  const entered = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (!entered) return false;
+  if (typeof crypto !== "undefined" && crypto.subtle) {
+    return (await sha256Hex(entered)) === PASSWORD_HASH;
+  }
+  // Fallback for opening as a local file where crypto.subtle may be unavailable.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < entered.length; i++) { h ^= entered.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h === PASSWORD_FNV;
 }
 
 $("pwToggle").addEventListener("click", () => {
@@ -443,13 +560,7 @@ $("loginForm").addEventListener("submit", async (ev) => {
   $("loginError").textContent = "";
   btn.disabled = true;
   try {
-    if (!window.crypto || !crypto.subtle) {
-      $("loginError").textContent = "Please open this page over a secure (https) connection.";
-      return;
-    }
-    const entered = $("passwordInput").value.trim().toLowerCase();
-    const hash = await sha256Hex(entered);
-    if (hash === PASSWORD_HASH) {
+    if (await verifyPassword($("passwordInput").value)) {
       try { localStorage.setItem(UNLOCK_KEY, "1"); } catch (e) { /* private mode */ }
       $("passwordInput").value = "";
       unlockApp();
@@ -464,56 +575,298 @@ $("loginForm").addEventListener("submit", async (ev) => {
   }
 });
 
-$("lockBtn").addEventListener("click", () => {
+function closeAllModals() {
+  ["entryModal", "passwordModal", "confirmModal", "photoViewer"].forEach((id) => $(id).classList.add("hidden"));
+  if (passwordModalResolve) { const r = passwordModalResolve; passwordModalResolve = null; r(false); }
+  if (confirmModalResolve) { const r = confirmModalResolve; confirmModalResolve = null; r(false); }
+}
+
+function lockApp(reason) {
+  unlocked = false;
+  if (inactivityTimer) { clearTimeout(inactivityTimer); inactivityTimer = null; }
   try { localStorage.removeItem(UNLOCK_KEY); } catch (e) { /* ignore */ }
+  closeAllModals();
   $("appScreen").classList.add("hidden");
   $("loginScreen").classList.remove("hidden");
+  $("loginError").textContent = reason || "";
+  $("passwordInput").value = "";
   $("passwordInput").focus();
-});
+}
+$("lockBtn").addEventListener("click", () => lockApp(""));
 
 function unlockApp() {
+  unlocked = true;
   $("loginScreen").classList.add("hidden");
   $("appScreen").classList.remove("hidden");
   goToPage(0);
+  resetInactivityTimer();
   if (!loaded) loadData();
   else renderAll();
 }
 
-/* ================= Data ================= */
-function initDb() {
-  if (db) return true;
-  if (SUPABASE_URL.indexOf("__SUPABASE") === 0 || SUPABASE_ANON_KEY.indexOf("__SUPABASE") === 0) {
-    showBanner("error", "Database is not configured yet. Please contact the person who set up this page.");
+/* ================= Auto sign-out (25s inactivity) ================= */
+function resetInactivityTimer() {
+  if (!unlocked) return;
+  if (inactivityTimer) clearTimeout(inactivityTimer);
+  inactivityTimer = setTimeout(() => {
+    lockApp("Signed out automatically after 25 seconds of no activity.");
+  }, INACTIVITY_MS);
+}
+["pointerdown", "touchstart", "keydown", "input", "click", "scroll", "mousemove"].forEach((name) => {
+  document.addEventListener(name, resetInactivityTimer, { passive: true });
+});
+
+/* ================= Password / confirm dialogs ================= */
+let passwordModalResolve = null;
+function askPassword(title, message, confirmLabel) {
+  return new Promise((resolve) => {
+    passwordModalResolve = resolve;
+    $("passwordModalTitle").textContent = title;
+    $("passwordModalMsg").textContent = message;
+    $("passwordModalConfirm").textContent = confirmLabel || "Confirm";
+    $("passwordModalError").textContent = "";
+    $("passwordModalInput").value = "";
+    $("passwordModal").classList.remove("hidden");
+    setTimeout(() => $("passwordModalInput").focus(), 30);
+  });
+}
+function finishPasswordModal(ok) {
+  $("passwordModal").classList.add("hidden");
+  const r = passwordModalResolve;
+  passwordModalResolve = null;
+  if (r) r(ok);
+}
+$("passwordModalForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const ok = await verifyPassword($("passwordModalInput").value);
+  if (ok) finishPasswordModal(true);
+  else {
+    $("passwordModalError").textContent = "Wrong password. Nothing was changed.";
+    $("passwordModalInput").select();
+  }
+});
+$("passwordModalCancel").addEventListener("click", () => finishPasswordModal(false));
+$("passwordModalClose").addEventListener("click", () => finishPasswordModal(false));
+
+let confirmModalResolve = null;
+function askConfirm(title, message, okLabel) {
+  return new Promise((resolve) => {
+    confirmModalResolve = resolve;
+    $("confirmModalTitle").textContent = title;
+    $("confirmModalMsg").textContent = message;
+    $("confirmModalOk").textContent = okLabel || "Confirm";
+    $("confirmModal").classList.remove("hidden");
+  });
+}
+function finishConfirmModal(ok) {
+  $("confirmModal").classList.add("hidden");
+  const r = confirmModalResolve;
+  confirmModalResolve = null;
+  if (r) r(ok);
+}
+$("confirmModalOk").addEventListener("click", () => finishConfirmModal(true));
+$("confirmModalCancel").addEventListener("click", () => finishConfirmModal(false));
+$("confirmModalClose").addEventListener("click", () => finishConfirmModal(false));
+
+/* ================= Data layer ================= */
+function apiFetch(path, options) {
+  options = options || {};
+  const controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  const headers = {
+    "apikey": SUPABASE_ANON_KEY,
+    "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+    "Content-Type": "application/json"
+  };
+  if (options.prefer) headers["Prefer"] = options.prefer;
+  return fetch(SUPABASE_URL + "/rest/v1/" + path, {
+    method: options.method || "GET",
+    headers: headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: controller ? controller.signal : undefined
+  }).then(async (res) => {
+    if (timer) clearTimeout(timer);
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (!res.ok) throw new Error((data && (data.message || data.hint)) || ("Database error " + res.status));
+    return data;
+  }).catch((err) => {
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+
+function parsePhotoValue(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.filter(Boolean);
+  const s = String(raw).trim();
+  if (s.charAt(0) === "[") {
+    try {
+      const arr = JSON.parse(s);
+      if (Array.isArray(arr)) return arr.filter(Boolean);
+    } catch (e) { /* fall through */ }
+  }
+  return s ? [s] : [];
+}
+function serializePhotos(arr) { return JSON.stringify(arr || []); }
+
+function persistLocal() {
+  try {
+    const photoMap = {};
+    Object.keys(photos).forEach((k) => { if (photos[k] && photos[k].length) photoMap[k] = serializePhotos(photos[k]); });
+    localStorage.setItem(OFFLINE_ENTRIES_KEY, JSON.stringify(entries));
+    localStorage.setItem(OFFLINE_PHOTOS_KEY, JSON.stringify(photoMap));
+    return true;
+  } catch (e) {
     return false;
   }
-  if (!window.supabase || !window.supabase.createClient) {
-    showBanner("error", "Could not load the database library. Check the internet connection and refresh the page.");
-    return false;
-  }
-  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  return true;
+}
+function loadLocalData() {
+  try {
+    const savedEntries = localStorage.getItem(OFFLINE_ENTRIES_KEY);
+    const savedPhotos = localStorage.getItem(OFFLINE_PHOTOS_KEY);
+    if (savedEntries !== null) {
+      entries = JSON.parse(savedEntries) || [];
+      photos = {};
+      const map = savedPhotos ? JSON.parse(savedPhotos) : EMBEDDED_PHOTOS;
+      Object.keys(map || {}).forEach((k) => { photos[k] = parsePhotoValue(map[k]); });
+      return true;
+    }
+  } catch (e) { /* corrupted local copy: fall through to embedded data */ }
+  entries = JSON.parse(JSON.stringify(EMBEDDED_ENTRIES));
+  photos = {};
+  Object.keys(EMBEDDED_PHOTOS || {}).forEach((k) => { photos[k] = parsePhotoValue(EMBEDDED_PHOTOS[k]); });
+  return false;
+}
+function setOfflineMode(on) {
+  offlineMode = on;
+  $("offlineBanner").classList.toggle("show", on);
+  $("footerNote").textContent = on
+    ? "08 IMD Material Manager - offline copy. Entries saved here stay on this computer only."
+    : "08 IMD Material Manager \u00b7 Data is saved in the database and is the same on phone and computer.";
 }
 
 async function loadData() {
-  if (!initDb()) { renderAll(); return; }
   showBanner("info", "Loading data...");
   try {
-    const [eRes, pRes] = await Promise.all([
-      db.from("material_entries").select("*").order("entry_date", { ascending: true }).order("id", { ascending: true }),
-      db.from("material_photos").select("material_key,data_url")
+    const results = await Promise.all([
+      apiFetch("material_entries?select=*&order=entry_date.asc,id.asc"),
+      apiFetch("material_photos?select=material_key,data_url")
     ]);
-    if (eRes.error) throw eRes.error;
-    if (pRes.error) throw pRes.error;
-    entries = eRes.data || [];
+    entries = results[0] || [];
     photos = {};
-    (pRes.data || []).forEach((r) => { photos[r.material_key] = r.data_url; });
+    (results[1] || []).forEach((r) => { photos[r.material_key] = parsePhotoValue(r.data_url); });
+    setOfflineMode(false);
     loaded = true;
     clearBanner();
     renderAll();
   } catch (err) {
-    showBanner("error", "Could not load data from the database: " + (err && err.message ? err.message : err) +
-      ". Check the internet connection and refresh the page.");
-    renderAll();
+    if (OFFLINE_COPY) {
+      loadLocalData();
+      setOfflineMode(true);
+      loaded = true;
+      clearBanner();
+      renderAll();
+    } else {
+      showBanner("error", "Could not load data from the database: " + (err && err.message ? err.message : err) +
+        ". Check the internet connection and refresh the page.");
+      renderAll();
+    }
+  }
+}
+
+/* Mutations: online via Supabase; offline copy falls back to local storage. */
+async function dbInsertEntries(rows) {
+  if (offlineMode) {
+    rows.forEach((row, i) => entries.push(Object.assign({ id: -(Date.now() + i) }, row)));
+    if (!persistLocal()) throw new Error("Could not save on this computer (storage full).");
+    return;
+  }
+  try {
+    await apiFetch("material_entries", { method: "POST", prefer: "return=minimal", body: rows });
+  } catch (err) {
+    if (!OFFLINE_COPY) throw err;
+    setOfflineMode(true);
+    rows.forEach((row, i) => entries.push(Object.assign({ id: -(Date.now() + i) }, row)));
+    persistLocal();
+  }
+}
+async function dbUpdateEntry(id, row) {
+  if (offlineMode) {
+    const idx = entries.findIndex((x) => x.id === id);
+    if (idx >= 0) entries[idx] = Object.assign({}, entries[idx], row);
+    persistLocal();
+    return;
+  }
+  try {
+    await apiFetch("material_entries?id=eq." + encodeURIComponent(id),
+      { method: "PATCH", prefer: "return=minimal", body: row });
+  } catch (err) {
+    if (!OFFLINE_COPY) throw err;
+    setOfflineMode(true);
+    const idx = entries.findIndex((x) => x.id === id);
+    if (idx >= 0) entries[idx] = Object.assign({}, entries[idx], row);
+    persistLocal();
+  }
+}
+async function dbDeleteEntry(id) {
+  if (offlineMode) {
+    entries = entries.filter((x) => x.id !== id);
+    persistLocal();
+    return;
+  }
+  try {
+    await apiFetch("material_entries?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+  } catch (err) {
+    if (!OFFLINE_COPY) throw err;
+    setOfflineMode(true);
+    entries = entries.filter((x) => x.id !== id);
+    persistLocal();
+  }
+}
+async function dbSavePhotos(key, arr) {
+  if (offlineMode) {
+    if (arr.length) photos[key] = arr.slice(); else delete photos[key];
+    if (!persistLocal()) throw new Error("Photos are too large to save on this computer.");
+    return;
+  }
+  try {
+    if (arr.length) {
+      await apiFetch("material_photos?on_conflict=material_key", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=minimal",
+        body: { material_key: key, data_url: serializePhotos(arr), updated_at: new Date().toISOString() }
+      });
+    } else {
+      await apiFetch("material_photos?material_key=eq." + encodeURIComponent(key), { method: "DELETE" });
+    }
+    if (arr.length) photos[key] = arr.slice(); else delete photos[key];
+  } catch (err) {
+    if (!OFFLINE_COPY) throw err;
+    setOfflineMode(true);
+    if (arr.length) photos[key] = arr.slice(); else delete photos[key];
+    persistLocal();
+  }
+}
+async function dbClearAll() {
+  if (offlineMode) {
+    entries = [];
+    photos = {};
+    persistLocal();
+    return;
+  }
+  try {
+    await apiFetch("material_entries?id=not.is.null", { method: "DELETE" });
+    await apiFetch("material_photos?material_key=not.is.null", { method: "DELETE" });
+    entries = [];
+    photos = {};
+  } catch (err) {
+    if (!OFFLINE_COPY) throw err;
+    setOfflineMode(true);
+    entries = [];
+    photos = {};
+    persistLocal();
   }
 }
 
@@ -546,13 +899,80 @@ function computeStock() {
     s.items.push(e);
   });
   map.forEach((s) => {
-    // No Received record + marked "Not in In list" -> remaining unknown (never negative).
-    // No Received record but not marked (e.g. spares used up) -> 0 remaining.
     s.remaining = s.hasReceived ? (s.received - s.used - s.given) : (s.notInList ? null : 0);
   });
   return Array.from(map.values());
 }
 
+function getDisplayedStock() {
+  const q = $("stockSearch").value.trim().toLowerCase();
+  const sort = $("stockSort").value;
+  let stock = computeStock();
+  if (q) {
+    stock = stock.filter((s) =>
+      (s.material + " " + s.model + " " + s.persons.join(" ") + " " + s.notes.join(" ")).toLowerCase().indexOf(q) !== -1);
+  }
+  stock.sort((a, b) => {
+    if (sort === "remainingAsc" || sort === "remainingDesc") {
+      const av = a.remaining === null ? Infinity : a.remaining;
+      const bv = b.remaining === null ? Infinity : b.remaining;
+      return sort === "remainingAsc" ? av - bv : bv - av;
+    }
+    if (sort === "lastDate") return String(b.lastDate).localeCompare(String(a.lastDate));
+    return a.material.localeCompare(b.material) || a.model.localeCompare(b.model);
+  });
+  return stock;
+}
+
+function getDisplayedHistory() {
+  const q = $("historySearch").value.trim().toLowerCase();
+  const type = $("historyType").value;
+  const month = $("historyMonth").value;
+  let list = entries.slice().sort((a, b) =>
+    String(b.entry_date).localeCompare(String(a.entry_date)) || (b.id - a.id));
+  if (type) list = list.filter((e) => e.type === type);
+  if (month) list = list.filter((e) => String(e.entry_date).slice(0, 7) === month);
+  if (q) {
+    list = list.filter((e) =>
+      [e.material, e.model, e.person_name, e.area, e.site, e.purpose, e.note]
+        .join(" ").toLowerCase().indexOf(q) !== -1);
+  }
+  return list;
+}
+
+function groupEntriesByMonth(list) {
+  const groups = [];
+  const byMonth = new Map();
+  list.forEach((e) => {
+    const ym = String(e.entry_date).slice(0, 7);
+    if (!byMonth.has(ym)) {
+      const g = { month: ym, label: monthLabel(ym), items: [] };
+      byMonth.set(ym, g);
+      groups.push(g);
+    }
+    byMonth.get(ym).items.push(e);
+  });
+  groups.sort((a, b) => String(b.month).localeCompare(String(a.month)));
+  return groups;
+}
+
+function buildMaterialOptions(stock) {
+  return stock.slice()
+    .sort((a, b) => a.material.localeCompare(b.material) || a.model.localeCompare(b.model))
+    .map((s) => ({
+      key: s.key,
+      material: s.material,
+      model: s.model,
+      unit: s.unit,
+      remaining: s.remaining,
+      label: s.material + (s.model ? " \u2014 " + s.model : "") +
+        " (Available: " + (s.remaining === null ? "unknown - not in In list" : fmtQty(s.remaining) + " " + s.unit) + ")"
+    }));
+}
+</script>
+
+<script>
+"use strict";
 /* ================= Rendering ================= */
 function renderAll() {
   renderDashboard();
@@ -575,8 +995,7 @@ function renderDashboard() {
 
   const now = new Date();
   const ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
-  const monthName = now.toLocaleString("en-GB", { month: "long", year: "numeric" });
-  $("monthTitle").textContent = "This Month (" + monthName + ")";
+  $("monthTitle").textContent = "This Month (" + monthLabel(ym) + ")";
   const sums = { received: 0, used: 0, given: 0 };
   const counts = { received: 0, used: 0, given: 0 };
   entries.forEach((e) => {
@@ -608,11 +1027,24 @@ function renderDashboard() {
     : '<div class="empty">No entries yet. Tap + Add Entry to add the first material.</div>';
 }
 
+function galleryHtml(key, arr, removable) {
+  if (!arr || !arr.length) return "";
+  return '<div class="gallery">' + arr.map((src, i) =>
+    '<div class="gallery-item"><img src="' + src + '" alt="Material photo ' + (i + 1) +
+    '" data-action="view-photo" data-key="' + esc(key) + '" data-index="' + i + '">' +
+    (removable
+      ? '<button type="button" class="gallery-remove" data-action="remove-photo-index" data-key="' + esc(key) +
+        '" data-index="' + i + '" aria-label="Remove photo ' + (i + 1) + '">&times;</button>'
+      : '') +
+    '</div>').join("") + '</div>';
+}
+
 function stockDetailHtml(s) {
-  const photo = photos[s.key];
+  const arr = photos[s.key] || [];
   const remainingTxt = s.remaining === null ? "Not in In list" : fmtQty(s.remaining) + " " + s.unit;
+  const fileId = "photoFile-" + Math.abs(hashCode(s.key));
   let h = '<div class="stock-detail">';
-  if (photo) h += '<img class="detail-photo" src="' + photo + '" alt="Photo of ' + esc(s.material) + '">';
+  h += galleryHtml(s.key, arr, true);
   h += '<div class="detail-grid">' +
     '<div><div class="d-lbl">Received</div><div class="d-val">' + fmtQty(s.received) + ' ' + esc(s.unit) + '</div></div>' +
     '<div><div class="d-lbl">Used</div><div class="d-val">' + fmtQty(s.used) + ' ' + esc(s.unit) + '</div></div>' +
@@ -627,14 +1059,12 @@ function stockDetailHtml(s) {
     h += '<p style="color:var(--muted);margin:0 0 8px">This material was used/given without a Received record, so the remaining stock is unknown.</p>';
   }
   if (s.notes.length) {
-    h += '<p style="margin:0 0 8px"><b>Notes:</b> ' + esc(s.notes.join(" · ")) + '</p>';
+    h += '<p style="margin:0 0 8px"><b>Notes:</b> ' + esc(s.notes.join(" \u00b7 ")) + '</p>';
   }
-  const fileId = "photoFile-" + Math.abs(hashCode(s.key));
   h += '<div class="detail-actions">' +
     '<button type="button" class="btn btn-navy btn-sm" data-action="full-history" data-key="' + esc(s.key) + '">View full history</button>' +
-    '<label class="btn btn-ghost btn-sm" for="' + fileId + '" style="cursor:pointer">' + (photo ? "Replace Photo" : "Add Photo") + '</label>' +
-    '<input type="file" accept="image/*" class="hidden detail-photo-input" id="' + fileId + '" data-key="' + esc(s.key) + '">' +
-    (photo ? '<button type="button" class="btn btn-danger btn-sm" data-action="remove-photo" data-key="' + esc(s.key) + '">Remove Photo</button>' : '') +
+    '<label class="btn btn-ghost btn-sm" for="' + fileId + '" style="cursor:pointer">Add Photos</label>' +
+    '<input type="file" accept="image/*" multiple class="hidden detail-photo-input" id="' + fileId + '" data-key="' + esc(s.key) + '">' +
     '<button type="button" class="btn btn-ghost btn-sm" data-action="close-detail">Close</button>' +
     '</div></div>';
   return h;
@@ -643,8 +1073,8 @@ function stockDetailHtml(s) {
 function stockHistoryHtml(s) {
   const items = s.items.slice().sort((a, b) =>
     String(b.entry_date).localeCompare(String(a.entry_date)) || (b.id - a.id));
-  let h = '<div class="stock-detail"><b>Full history — ' + esc(s.material) + (s.model ? " (" + esc(s.model) + ")" : "") + '</b>';
-  h += items.map((e) => entryLineHtml(e, true)).join("");
+  let h = '<div class="stock-detail"><b>Full history \u2014 ' + esc(s.material) + (s.model ? " (" + esc(s.model) + ")" : "") + '</b>';
+  h += items.map((e) => entryLineHtml(e)).join("");
   h += '<div class="detail-actions">' +
     '<button type="button" class="btn btn-navy btn-sm" data-action="show-details" data-key="' + esc(s.key) + '">View details</button>' +
     '<button type="button" class="btn btn-ghost btn-sm" data-action="close-detail">Close</button>' +
@@ -660,51 +1090,27 @@ function entryMetaText(e) {
   if (e.type === "given" && e.purpose) parts.push("Purpose: " + e.purpose);
   if (e.not_in_list) parts.push("Not in In list");
   if (e.note) parts.push("Note: " + e.note);
-  return parts.join(" · ");
+  return parts.join(" \u00b7 ");
 }
 
-function entryLineHtml(e, withEdit) {
+function entryLineHtml(e) {
   return '<div class="hist-line"><span class="h-date">' + fmtDate(e.entry_date) + '</span>' +
     '<span class="pill ' + esc(e.type) + '">' + typeLabel(e.type) + '</span>' +
     '<span><b>' + fmtQty(e.qty) + ' ' + esc(e.unit || "Nos") + '</b></span>' +
-    (withEdit ? '<span style="margin-left:auto"><button type="button" class="btn btn-ghost btn-sm" data-action="edit-entry" data-id="' + e.id + '">Edit</button></span>' : '') +
     (entryMetaText(e) ? '<span class="h-meta">' + esc(entryMetaText(e)) + '</span>' : '') +
     '</div>';
 }
 
-function hashCode(str) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
-  return h;
-}
-
 function renderStock() {
-  const q = $("stockSearch").value.trim().toLowerCase();
-  const sort = $("stockSort").value;
-  let stock = computeStock();
-  if (q) {
-    stock = stock.filter((s) =>
-      (s.material + " " + s.model + " " + s.persons.join(" ") + " " + s.notes.join(" ")).toLowerCase().indexOf(q) !== -1);
-  }
-  stock.sort((a, b) => {
-    if (sort === "remainingAsc" || sort === "remainingDesc") {
-      const av = a.remaining === null ? Infinity : a.remaining;
-      const bv = b.remaining === null ? Infinity : b.remaining;
-      return sort === "remainingAsc" ? av - bv : bv - av;
-    }
-    if (sort === "lastDate") return String(b.lastDate).localeCompare(String(a.lastDate));
-    return a.material.localeCompare(b.material) || a.model.localeCompare(b.model);
-  });
-
+  const stock = getDisplayedStock();
   if (!stock.length) {
     $("stockList").innerHTML = '<div class="card"><div class="empty">' +
       (entries.length ? "No material matches your search." : "No material yet. Tap + Add Entry to add received material.") +
       '</div></div>';
     return;
   }
-
   $("stockList").innerHTML = stock.map((s) => {
-    const photo = photos[s.key];
+    const arr = photos[s.key] || [];
     const initials = esc((s.material || "?").trim().slice(0, 2).toUpperCase());
     const qtyHtml = s.remaining === null
       ? '<span class="pill unknown">Not in In list</span>'
@@ -712,9 +1118,10 @@ function renderStock() {
         (s.remaining === 0 ? '<span class="pill zero">0 spares</span>' : '');
     let h = '<div class="stock-item' + (s.remaining === 0 ? " zero-stock" : "") + '">' +
       '<div class="stock-head" data-key="' + esc(s.key) + '" title="Tap for details, double tap for full history">' +
-      (photo ? '<img class="thumb" src="' + photo + '" alt="">' : '<div class="thumb-ph">' + initials + '</div>') +
+      (arr.length ? '<img class="thumb" src="' + arr[0] + '" alt="">' : '<div class="thumb-ph">' + initials + '</div>') +
       '<div class="stock-main"><div class="stock-name">' + esc(s.material) + '</div>' +
-      '<div class="stock-model">' + esc(s.model || "No model") + ' &middot; Last entry ' + fmtDate(s.lastDate) + '</div></div>' +
+      '<div class="stock-model">' + esc(s.model || "No model") + ' &middot; Last entry ' + fmtDate(s.lastDate) +
+      (arr.length > 1 ? ' &middot; ' + arr.length + ' photos' : '') + '</div></div>' +
       '<div class="stock-qty">' + qtyHtml + '</div></div>';
     if (expandedKey === s.key && expandedMode === "details") h += stockDetailHtml(s);
     if (expandedKey === s.key && expandedMode === "history") h += stockHistoryHtml(s);
@@ -723,53 +1130,46 @@ function renderStock() {
   }).join("");
 }
 
+function historyCardHtml(e) {
+  const arr = photos[materialKey(e.material, e.model)] || [];
+  const revealed = revealedEntryId === e.id;
+  return '<div class="entry-card" data-entry-id="' + e.id + '" title="Double tap for Edit and Delete">' +
+    (arr.length ? '<img class="thumb" src="' + arr[0] + '" alt="">' : '') +
+    '<div class="entry-main">' +
+      '<div class="entry-title">' + esc(e.material) +
+        (e.model ? ' <span style="color:var(--muted);font-weight:600">' + esc(e.model) + '</span>' : '') + '</div>' +
+      '<div class="entry-meta">' + fmtDate(e.entry_date) +
+        (entryMetaText(e) ? ' &middot; ' + esc(entryMetaText(e)) : '') + '</div>' +
+    '</div>' +
+    '<div class="entry-side">' +
+      '<span class="pill ' + esc(e.type) + '">' + typeLabel(e.type) + '</span>' +
+      '<div class="q">' + fmtQty(e.qty) + ' <span style="font-size:13px;color:var(--muted)">' + esc(e.unit || "Nos") + '</span></div>' +
+      (revealed
+        ? '<div class="entry-btns">' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-action="edit-entry" data-id="' + e.id + '">Edit</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" data-action="delete-entry" data-id="' + e.id + '">Delete</button>' +
+          '</div>'
+        : '') +
+    '</div></div>';
+}
+
 function renderHistory() {
-  const q = $("historySearch").value.trim().toLowerCase();
-  const type = $("historyType").value;
-  const month = $("historyMonth").value;
-  let list = entries.slice().sort((a, b) =>
-    String(b.entry_date).localeCompare(String(a.entry_date)) || (b.id - a.id));
-  if (type) list = list.filter((e) => e.type === type);
-  if (month) list = list.filter((e) => String(e.entry_date).slice(0, 7) === month);
-  if (q) {
-    list = list.filter((e) =>
-      [e.material, e.model, e.person_name, e.area, e.site, e.purpose, e.note]
-        .join(" ").toLowerCase().indexOf(q) !== -1);
-  }
+  const list = getDisplayedHistory();
   if (!list.length) {
     $("historyList").innerHTML = '<div class="card"><div class="empty">No entries match.</div></div>';
     return;
   }
-  $("historyList").innerHTML = list.map((e) => {
-    const photo = photos[materialKey(e.material, e.model)];
-    return '<div class="entry-card">' +
-      (photo ? '<img class="thumb" src="' + photo + '" alt="">' : '') +
-      '<div class="entry-main">' +
-        '<div class="entry-title">' + esc(e.material) +
-          (e.model ? ' <span style="color:var(--muted);font-weight:600">' + esc(e.model) + '</span>' : '') + '</div>' +
-        '<div class="entry-meta">' + fmtDate(e.entry_date) +
-          (entryMetaText(e) ? ' &middot; ' + esc(entryMetaText(e)) : '') + '</div>' +
-      '</div>' +
-      '<div class="entry-side">' +
-        '<span class="pill ' + esc(e.type) + '">' + typeLabel(e.type) + '</span>' +
-        '<div class="q">' + fmtQty(e.qty) + ' <span style="font-size:13px;color:var(--muted)">' + esc(e.unit || "Nos") + '</span></div>' +
-        '<div class="entry-btns">' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-action="edit-entry" data-id="' + e.id + '">Edit</button>' +
-          '<button type="button" class="btn btn-danger btn-sm" data-action="delete-entry" data-id="' + e.id + '">Delete</button>' +
-        '</div>' +
-      '</div></div>';
-  }).join("");
+  $("historyList").innerHTML = groupEntriesByMonth(list).map((g) =>
+    '<h3 class="month-heading">' + esc(g.label) + '</h3>' + g.items.map(historyCardHtml).join("")
+  ).join("");
 }
 
 function renderSuggestions() {
-  const materials = [];
   const persons = [];
   entries.forEach((e) => {
-    if (e.material && materials.indexOf(e.material) === -1) materials.push(e.material);
     if (e.person_name && persons.indexOf(e.person_name) === -1) persons.push(e.person_name);
   });
-  materials.sort(); persons.sort();
-  $("materialSuggestions").innerHTML = materials.map((m) => '<option value="' + esc(m) + '">').join("");
+  persons.sort();
   $("personSuggestions").innerHTML = persons.map((p) => '<option value="' + esc(p) + '">').join("");
 }
 
@@ -783,7 +1183,6 @@ function goToPage(idx) {
     '<button type="button" class="dot' + (i === currentPage ? " active" : "") + '" data-page="' + i +
     '" aria-label="Go to page ' + (i + 1) + '"></button>').join("") +
     '<span>' + (currentPage + 1) + ' / ' + PAGES.length + '</span>';
-  $("fab").classList.toggle("hidden", currentPage === 3);
   window.scrollTo({ top: 0 });
 }
 $("tabBar").addEventListener("click", (ev) => {
@@ -798,7 +1197,7 @@ $("pageDots").addEventListener("click", (ev) => {
 let touchStart = null;
 $("mainArea").addEventListener("touchstart", (ev) => {
   if (ev.touches.length !== 1) { touchStart = null; return; }
-  if (ev.target.closest("input,textarea,select,button,a,label,.toolbar,nav")) { touchStart = null; return; }
+  if (ev.target.closest("input,textarea,select,button,a,label,.toolbar,nav,.entry-card")) { touchStart = null; return; }
   const t = ev.touches[0];
   touchStart = { x: t.clientX, y: t.clientY, time: Date.now() };
 }, { passive: true });
@@ -811,8 +1210,8 @@ $("mainArea").addEventListener("touchend", (ev) => {
   touchStart = null;
   if (dt > 600) return;
   if (Math.abs(dx) < 65 || Math.abs(dy) > 55 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-  if (dx < 0) goToPage(currentPage + 1);   // swipe left -> next page
-  else goToPage(currentPage - 1);          // swipe right -> previous page
+  if (dx < 0) goToPage(currentPage + 1);
+  else goToPage(currentPage - 1);
 }, { passive: true });
 
 /* ================= Stock tap / double tap ================= */
@@ -824,7 +1223,6 @@ $("stockList").addEventListener("click", (ev) => {
   const key = head.dataset.key;
   if (tapTimer && tapKey === key) {
     clearTimeout(tapTimer); tapTimer = null; tapKey = null;
-    // double tap -> full history (toggle)
     if (expandedKey === key && expandedMode === "history") { expandedKey = null; expandedMode = null; }
     else { expandedKey = key; expandedMode = "history"; }
     renderStock();
@@ -833,11 +1231,36 @@ $("stockList").addEventListener("click", (ev) => {
   tapKey = key;
   tapTimer = setTimeout(() => {
     tapTimer = null; tapKey = null;
-    // single tap -> details (toggle)
     if (expandedKey === key && expandedMode === "details") { expandedKey = null; expandedMode = null; }
     else { expandedKey = key; expandedMode = "details"; }
     renderStock();
   }, 300);
+});
+
+/* ================= History double tap reveals Edit/Delete ================= */
+let histTapTimer = null;
+let histTapId = null;
+$("historyList").addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-action]")) return;
+  const card = ev.target.closest(".entry-card");
+  if (!card) return;
+  const id = Number(card.dataset.entryId);
+  if (histTapTimer && histTapId === id) {
+    clearTimeout(histTapTimer); histTapTimer = null; histTapId = null;
+    revealedEntryId = (revealedEntryId === id) ? null : id;
+    renderHistory();
+    return;
+  }
+  histTapId = id;
+  histTapTimer = setTimeout(() => { histTapTimer = null; histTapId = null; }, 350);
+});
+$("historyList").addEventListener("dblclick", (ev) => {
+  if (ev.target.closest("[data-action]")) return;
+  const card = ev.target.closest(".entry-card");
+  if (!card) return;
+  if (histTapTimer) { clearTimeout(histTapTimer); histTapTimer = null; histTapId = null; }
+  const id = Number(card.dataset.entryId);
+  if (revealedEntryId !== id) { revealedEntryId = id; renderHistory(); }
 });
 
 /* Buttons inside stock/history (event delegation) */
@@ -848,20 +1271,32 @@ document.addEventListener("click", async (ev) => {
   if (action === "full-history") { expandedKey = btn.dataset.key; expandedMode = "history"; renderStock(); }
   else if (action === "show-details") { expandedKey = btn.dataset.key; expandedMode = "details"; renderStock(); }
   else if (action === "close-detail") { expandedKey = null; expandedMode = null; renderStock(); }
-  else if (action === "edit-entry") { startEdit(Number(btn.dataset.id)); }
-  else if (action === "delete-entry") { await deleteEntry(Number(btn.dataset.id)); }
-  else if (action === "remove-photo") { await removePhotoForKey(btn.dataset.key); }
+  else if (action === "edit-entry") { await editEntryWithPassword(Number(btn.dataset.id)); }
+  else if (action === "delete-entry") { await deleteEntryWithPassword(Number(btn.dataset.id)); }
+  else if (action === "remove-photo-index") { await removePhotoAt(btn.dataset.key, Number(btn.dataset.index)); }
+  else if (action === "view-photo") { openPhotoViewer(btn.dataset.key, Number(btn.dataset.index)); }
+  else if (action === "remove-form-photo") {
+    formPhotos.splice(Number(btn.dataset.index), 1);
+    formPhotosTouched = true;
+    renderFormGallery();
+  }
+  else if (action === "view-form-photo") {
+    openPhotoViewerSrc(formPhotos[Number(btn.dataset.index)]);
+  }
 });
 
 document.addEventListener("change", async (ev) => {
   const input = ev.target.closest(".detail-photo-input");
-  if (!input || !input.files || !input.files[0]) return;
+  if (!input || !input.files || !input.files.length) return;
   try {
-    const dataUrl = await resizeImageFile(input.files[0]);
-    await savePhotoForKey(input.dataset.key, dataUrl);
-    showBanner("success", "Photo saved.");
+    const key = input.dataset.key;
+    const added = [];
+    for (const file of Array.from(input.files)) added.push(await resizeImageFile(file));
+    await dbSavePhotos(key, (photos[key] || []).concat(added));
+    renderStock(); renderHistory();
+    showBanner("success", added.length + (added.length === 1 ? " photo" : " photos") + " saved.");
   } catch (err) {
-    showBanner("error", "Could not save the photo: " + (err && err.message ? err.message : err));
+    showBanner("error", "Could not save the photos: " + (err && err.message ? err.message : err));
   }
   input.value = "";
 });
@@ -890,23 +1325,13 @@ function resizeImageFile(file) {
   });
 }
 
-async function savePhotoForKey(key, dataUrl) {
-  if (!initDb()) throw new Error("Database is not configured yet.");
-  const { error } = await db.from("material_photos").upsert(
-    { material_key: key, data_url: dataUrl, updated_at: new Date().toISOString() },
-    { onConflict: "material_key" });
-  if (error) throw error;
-  photos[key] = dataUrl;
-  renderStock(); renderHistory();
-}
-
-async function removePhotoForKey(key) {
-  if (!window.confirm("Remove the photo for this material?")) return;
+async function removePhotoAt(key, index) {
+  const arr = (photos[key] || []).slice();
+  if (index < 0 || index >= arr.length) return;
+  if (!window.confirm("Remove this photo?")) return;
+  arr.splice(index, 1);
   try {
-    if (!initDb()) throw new Error("Database is not configured yet.");
-    const { error } = await db.from("material_photos").delete().eq("material_key", key);
-    if (error) throw error;
-    delete photos[key];
+    await dbSavePhotos(key, arr);
     renderStock(); renderHistory();
     showBanner("success", "Photo removed.");
   } catch (err) {
@@ -914,7 +1339,24 @@ async function removePhotoForKey(key) {
   }
 }
 
-/* ================= Form ================= */
+function openPhotoViewer(key, index) {
+  const arr = photos[key] || [];
+  if (arr[index]) openPhotoViewerSrc(arr[index]);
+}
+function openPhotoViewerSrc(src) {
+  if (!src) return;
+  $("photoViewerImg").src = src;
+  $("photoViewer").classList.remove("hidden");
+}
+$("photoViewerClose").addEventListener("click", () => $("photoViewer").classList.add("hidden"));
+$("photoViewer").addEventListener("click", (ev) => {
+  if (ev.target === $("photoViewer")) $("photoViewer").classList.add("hidden");
+});
+</script>
+
+<script>
+"use strict";
+/* ================= Entry dialog form ================= */
 function selectedType() {
   const r = document.querySelector('input[name="entryType"]:checked');
   return r ? r.value : "received";
@@ -935,62 +1377,96 @@ $("fSite").addEventListener("change", () => {
   $("otherSiteField").classList.toggle("hidden", $("fSite").value !== "Other");
 });
 
-function refreshFormPhotoPreview() {
-  const img = $("formPhotoPreview");
-  let src = null;
-  if (formPhotoTouched) src = formPhotoRemove ? null : formPhotoData;
-  else src = photos[materialKey($("fMaterial").value, $("fModel").value)] || null;
-  if (src) { img.src = src; img.classList.remove("hidden"); }
-  else { img.removeAttribute("src"); img.classList.add("hidden"); }
-  $("formPhotoRemoveBtn").classList.toggle("hidden", !src);
+let materialOptions = [];
+function buildMaterialSelect(preselectKey) {
+  materialOptions = buildMaterialOptions(computeStock());
+  const sel = $("fMaterialSelect");
+  let h = '<option value="">Select material</option>';
+  h += materialOptions.map((o) =>
+    '<option value="' + esc(o.key) + '">' + esc(o.label) + '</option>').join("");
+  h += '<option value="__new__">+ Add new material</option>';
+  sel.innerHTML = h;
+  if (preselectKey && materialOptions.some((o) => o.key === preselectKey)) sel.value = preselectKey;
+  else if (preselectKey === "__new__") sel.value = "__new__";
+  else sel.value = materialOptions.length ? "" : "__new__";
+  onMaterialSelectChange(false);
 }
-$("fMaterial").addEventListener("input", refreshFormPhotoPreview);
-$("fModel").addEventListener("input", refreshFormPhotoPreview);
+function onMaterialSelectChange(clearNewFields) {
+  const val = $("fMaterialSelect").value;
+  const isNew = val === "__new__";
+  $("newMaterialFields").classList.toggle("hidden", !isNew);
+  if (isNew) {
+    if (clearNewFields) { $("fMaterial").value = ""; $("fModel").value = ""; }
+    if (!formPhotosTouched) { formPhotos = []; renderFormGallery(); }
+    return;
+  }
+  const opt = materialOptions.find((o) => o.key === val);
+  if (opt) {
+    $("fMaterial").value = opt.material;
+    $("fModel").value = opt.model;
+    $("fUnit").value = opt.unit || "Nos";
+    if (!formPhotosTouched) {
+      formPhotos = (photos[opt.key] || []).slice();
+      renderFormGallery();
+    }
+  }
+}
+$("fMaterialSelect").addEventListener("change", () => onMaterialSelectChange(true));
+
+function renderFormGallery() {
+  $("formPhotoGallery").innerHTML = formPhotos.map((src, i) =>
+    '<div class="gallery-item"><img src="' + src + '" alt="Material photo ' + (i + 1) +
+    '" data-action="view-form-photo" data-index="' + i + '">' +
+    '<button type="button" class="gallery-remove" data-action="remove-form-photo" data-index="' + i +
+    '" aria-label="Remove photo ' + (i + 1) + '">&times;</button></div>').join("");
+}
 $("fPhoto").addEventListener("change", async () => {
-  const file = $("fPhoto").files && $("fPhoto").files[0];
-  if (!file) return;
+  const files = $("fPhoto").files ? Array.from($("fPhoto").files) : [];
+  if (!files.length) return;
   try {
-    formPhotoData = await resizeImageFile(file);
-    formPhotoRemove = false;
-    formPhotoTouched = true;
-    refreshFormPhotoPreview();
+    for (const file of files) formPhotos.push(await resizeImageFile(file));
+    formPhotosTouched = true;
+    renderFormGallery();
   } catch (err) {
-    showBanner("error", "Could not read that photo: " + (err && err.message ? err.message : err));
+    $("formError").textContent = "Could not read a photo: " + (err && err.message ? err.message : err);
   }
   $("fPhoto").value = "";
-});
-$("formPhotoRemoveBtn").addEventListener("click", () => {
-  formPhotoData = null;
-  formPhotoRemove = true;
-  formPhotoTouched = true;
-  refreshFormPhotoPreview();
 });
 
 function resetForm(type) {
   editingId = null;
-  formPhotoData = null; formPhotoRemove = false; formPhotoTouched = false;
+  formPhotos = [];
+  formPhotosTouched = false;
   $("entryForm").reset();
   $("formTitle").textContent = "Add Entry";
   $("saveBtn").textContent = "Save Entry";
-  $("cancelEditBtn").classList.add("hidden");
+  $("formError").textContent = "";
   $("fDate").value = todayISO();
   $("fUnit").value = "Nos";
   $("fSite").value = "24 IMD";
   $("otherSiteField").classList.add("hidden");
   setType(type || "received");
-  refreshFormPhotoPreview();
+  buildMaterialSelect(null);
+  renderFormGallery();
 }
-
+function openEntryDialog() {
+  $("entryModal").classList.remove("hidden");
+  resetInactivityTimer();
+}
+function closeEntryDialog() {
+  $("entryModal").classList.add("hidden");
+}
 function openAddForm(type) {
   resetForm(type || "received");
   clearBanner();
-  goToPage(3);
+  openEntryDialog();
 }
-
 $("fab").addEventListener("click", () => openAddForm("received"));
-$("addReceivedStockBtn").addEventListener("click", () => openAddForm("received"));
-$("addReceivedHistoryBtn").addEventListener("click", () => openAddForm("received"));
-$("cancelEditBtn").addEventListener("click", () => { resetForm("received"); goToPage(2); });
+$("entryModalClose").addEventListener("click", closeEntryDialog);
+$("cancelEditBtn").addEventListener("click", closeEntryDialog);
+$("entryModal").addEventListener("click", (ev) => {
+  if (ev.target === $("entryModal")) closeEntryDialog();
+});
 
 function startEdit(id) {
   const e = entries.find((x) => x.id === id);
@@ -999,8 +1475,8 @@ function startEdit(id) {
   editingId = id;
   $("formTitle").textContent = "Edit Entry";
   $("saveBtn").textContent = "Save Changes";
-  $("cancelEditBtn").classList.remove("hidden");
   $("fDate").value = String(e.entry_date).slice(0, 10);
+  buildMaterialSelect(materialKey(e.material, e.model));
   $("fMaterial").value = e.material || "";
   $("fModel").value = e.model || "";
   $("fQty").value = e.qty;
@@ -1020,22 +1496,57 @@ function startEdit(id) {
   $("fNotInList").checked = !!e.not_in_list;
   $("fNote").value = e.note || "";
   setType(e.type);
-  refreshFormPhotoPreview();
+  formPhotos = (photos[materialKey(e.material, e.model)] || []).slice();
+  formPhotosTouched = false;
+  renderFormGallery();
   clearBanner();
-  goToPage(3);
+  openEntryDialog();
+}
+
+async function editEntryWithPassword(id) {
+  const e = entries.find((x) => x.id === id);
+  const label = e ? (e.material + " (" + typeLabel(e.type) + ", " + fmtDate(e.entry_date) + ")") : "this entry";
+  const ok = await askPassword("Confirm Password", "Enter the password to edit " + label + ".", "Edit");
+  if (!ok) return;
+  startEdit(id);
+}
+
+async function deleteEntryWithPassword(id) {
+  const e = entries.find((x) => x.id === id);
+  const label = e ? (e.material + " (" + typeLabel(e.type) + ", " + fmtDate(e.entry_date) + ")") : "this entry";
+  const ok = await askPassword("Confirm Password",
+    "Enter the password to delete " + label + ".\nThis cannot be undone.", "Delete");
+  if (!ok) return;
+  if (!window.confirm("Delete " + label + "? This cannot be undone.")) return;
+  try {
+    await dbDeleteEntry(id);
+    revealedEntryId = null;
+    if (!offlineMode) await loadData(); else renderAll();
+    showBanner("success", offlineMode ? "Entry deleted on this computer (offline copy)." : "Entry deleted.");
+  } catch (err) {
+    showBanner("error", "Could not delete the entry: " + (err && err.message ? err.message : err));
+  }
 }
 
 $("entryForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const type = selectedType();
-  const material = $("fMaterial").value.trim();
-  const model = $("fModel").value.trim();
+  const selVal = $("fMaterialSelect").value;
+  let material = "";
+  let model = "";
+  if (selVal === "__new__") {
+    material = $("fMaterial").value.trim();
+    model = $("fModel").value.trim();
+  } else {
+    const opt = materialOptions.find((o) => o.key === selVal);
+    if (opt) { material = opt.material; model = opt.model; }
+  }
   const qty = Number($("fQty").value);
   const date = $("fDate").value;
-  if (!date) { showBanner("error", "Please select the date."); return; }
-  if (!material) { showBanner("error", "Please type the material name."); return; }
-  if (!qty || qty <= 0) { showBanner("error", "Please enter a quantity more than 0."); return; }
-  if (!initDb()) return;
+  $("formError").textContent = "";
+  if (!date) { $("formError").textContent = "Please select the date."; return; }
+  if (!material) { $("formError").textContent = "Please select a material, or choose + Add new material and type its name."; return; }
+  if (!qty || qty <= 0) { $("formError").textContent = "Please enter a quantity more than 0."; return; }
 
   let site = "";
   if (type === "given") {
@@ -1059,54 +1570,30 @@ $("entryForm").addEventListener("submit", async (ev) => {
   };
 
   const btn = $("saveBtn");
+  const wasEdit = !!editingId;
+  const editId = editingId;
   btn.disabled = true;
   btn.textContent = "Saving...";
   try {
-    let res;
-    if (editingId) res = await db.from("material_entries").update(row).eq("id", editingId);
-    else res = await db.from("material_entries").insert(row);
-    if (res.error) throw res.error;
-
-    if (formPhotoTouched) {
-      const key = materialKey(material, model);
-      if (formPhotoRemove) {
-        const del = await db.from("material_photos").delete().eq("material_key", key);
-        if (del.error) throw del.error;
-      } else if (formPhotoData) {
-        const up = await db.from("material_photos").upsert(
-          { material_key: key, data_url: formPhotoData, updated_at: new Date().toISOString() },
-          { onConflict: "material_key" });
-        if (up.error) throw up.error;
-      }
+    if (editId) await dbUpdateEntry(editId, row);
+    else await dbInsertEntries([row]);
+    if (formPhotosTouched) {
+      await dbSavePhotos(materialKey(material, model), formPhotos.slice());
     }
-    const wasEdit = !!editingId;
-    await loadData();
-    resetForm("received");
+    closeEntryDialog();
+    revealedEntryId = null;
+    if (!offlineMode) await loadData(); else renderAll();
     goToPage(1);
-    showBanner("success", wasEdit ? "Entry updated and saved." : "Entry saved. Stock is updated.");
+    showBanner("success", (wasEdit ? "Entry updated and saved." : "Entry saved. Stock is updated.") +
+      (offlineMode ? " (offline copy)" : ""));
   } catch (err) {
-    showBanner("error", "Could not save the entry: " + (err && err.message ? err.message : err) +
-      ". Please check the internet connection and try again.");
+    $("formError").textContent = "Could not save the entry: " + (err && err.message ? err.message : err) +
+      ". Please check the internet connection and try again.";
   } finally {
     btn.disabled = false;
     btn.textContent = editingId ? "Save Changes" : "Save Entry";
   }
 });
-
-async function deleteEntry(id) {
-  const e = entries.find((x) => x.id === id);
-  const label = e ? (e.material + " (" + typeLabel(e.type) + ", " + fmtDate(e.entry_date) + ")") : "this entry";
-  if (!window.confirm("Delete " + label + "? This cannot be undone.")) return;
-  if (!initDb()) return;
-  try {
-    const { error } = await db.from("material_entries").delete().eq("id", id);
-    if (error) throw error;
-    await loadData();
-    showBanner("success", "Entry deleted.");
-  } catch (err) {
-    showBanner("error", "Could not delete the entry: " + (err && err.message ? err.message : err));
-  }
-}
 
 /* ================= Search / filter ================= */
 $("stockSearch").addEventListener("input", renderStock);
@@ -1114,46 +1601,465 @@ $("stockSort").addEventListener("change", renderStock);
 $("historySearch").addEventListener("input", renderHistory);
 $("historyType").addEventListener("change", renderHistory);
 $("historyMonth").addEventListener("change", renderHistory);
+</script>
 
-/* ================= CSV export ================= */
-function downloadCsv(filename, rows) {
-  const csv = rows.map((r) => r.map((c) => {
-    const s = String(c == null ? "" : c);
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }).join(",")).join("\r\n");
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+<script>
+"use strict";
+/* ================= Excel (.xlsx) - built in, no external library =================
+   Writer: minimal Office Open XML workbook in a stored (uncompressed) ZIP.
+   Reader: parses the ZIP central directory, inflates deflated parts with
+   DecompressionStream when available, reads shared strings / inline strings. */
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c;
+  }
+  return table;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function xmlEsc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;")
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+}
+function colName(idx) {
+  let s = "";
+  let n = idx + 1;
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function sheetXml(rows) {
+  let cols = "";
+  const widths = [];
+  rows.forEach((r) => r.forEach((c, i) => {
+    widths[i] = Math.max(widths[i] || 10, Math.min(42, String(c == null ? "" : c).length + 2));
+  }));
+  widths.forEach((w, i) => { cols += '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; });
+  const body = rows.map((r, ri) =>
+    '<row r="' + (ri + 1) + '">' + r.map((c, ci) => {
+      const ref = colName(ci) + (ri + 1);
+      if (c === null || c === undefined || c === "") return '<c r="' + ref + '"/>';
+      if (typeof c === "number" && isFinite(c)) return '<c r="' + ref + '"><v>' + c + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(c) + '</t></is></c>';
+    }).join("") + '</row>').join("");
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<cols>' + cols + '</cols><sheetData>' + body + '</sheetData></worksheet>';
+}
+function zipStore(files) {
+  // files: [{name, data:Uint8Array}] -> Uint8Array (stored, no compression)
+  const enc = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const u16 = (v) => new Uint8Array([v & 0xFF, (v >>> 8) & 0xFF]);
+  const u32 = (v) => new Uint8Array([v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]);
+  files.forEach((f) => {
+    const nameBytes = enc.encode(f.name);
+    const crc = crc32(f.data);
+    const local = [].concat(
+      Array.from(u32(0x04034b50)), Array.from(u16(20)), Array.from(u16(0x0800)),
+      Array.from(u16(0)), Array.from(u16(0)), Array.from(u16(0x21)),
+      Array.from(u32(crc)), Array.from(u32(f.data.length)), Array.from(u32(f.data.length)),
+      Array.from(u16(nameBytes.length)), Array.from(u16(0)));
+    chunks.push(new Uint8Array(local), nameBytes, f.data);
+    const cen = [].concat(
+      Array.from(u32(0x02014b50)), Array.from(u16(20)), Array.from(u16(20)),
+      Array.from(u16(0x0800)), Array.from(u16(0)), Array.from(u16(0)), Array.from(u16(0x21)),
+      Array.from(u32(crc)), Array.from(u32(f.data.length)), Array.from(u32(f.data.length)),
+      Array.from(u16(nameBytes.length)), Array.from(u16(0)), Array.from(u16(0)),
+      Array.from(u16(0)), Array.from(u16(0)), Array.from(u32(0)), Array.from(u32(offset)));
+    central.push(new Uint8Array(cen), nameBytes);
+    offset += local.length + nameBytes.length + f.data.length;
+  });
+  const centralSize = central.reduce((s, c) => s + c.length, 0);
+  const end = new Uint8Array([].concat(
+    Array.from(u32(0x06054b50)), Array.from(u16(0)), Array.from(u16(0)),
+    Array.from(u16(files.length)), Array.from(u16(files.length)),
+    Array.from(u32(centralSize)), Array.from(u32(offset)), Array.from(u16(0))));
+  const all = chunks.concat(central, [end]);
+  const total = all.reduce((s, c) => s + c.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  all.forEach((c) => { out.set(c, pos); pos += c.length; });
+  return out;
+}
+function makeXlsxBytes(sheets) {
+  // sheets: [{name, rows:[[cell,...],...]}]
+  const enc = new TextEncoder();
+  const sheetTags = sheets.map((s, i) =>
+    '<sheet name="' + xmlEsc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("");
+  const relTags = sheets.map((s, i) =>
+    '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join("");
+  const overrides = sheets.map((s, i) =>
+    '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("");
+  const files = [
+    { name: "[Content_Types].xml", data: enc.encode(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      overrides + '</Types>') },
+    { name: "_rels/.rels", data: enc.encode(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>') },
+    { name: "xl/workbook.xml", data: enc.encode(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets>' + sheetTags + '</sheets></workbook>') },
+    { name: "xl/_rels/workbook.xml.rels", data: enc.encode(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      relTags + '</Relationships>') }
+  ];
+  sheets.forEach((s, i) => {
+    files.push({ name: "xl/worksheets/sheet" + (i + 1) + ".xml", data: enc.encode(sheetXml(s.rows)) });
+  });
+  return zipStore(files);
+}
+
+async function unzipEntries(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 22 - 65536; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("This file is not a valid .xlsx workbook.");
+  const count = view.getUint16(eocd + 10, true);
+  let pos = view.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const out = {};
+  for (let n = 0; n < count; n++) {
+    if (view.getUint32(pos, true) !== 0x02014b50) break;
+    const method = view.getUint16(pos + 10, true);
+    const compSize = view.getUint32(pos + 20, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localOffset = view.getUint32(pos + 42, true);
+    const name = dec.decode(bytes.slice(pos + 46, pos + 46 + nameLen));
+    const lNameLen = view.getUint16(localOffset + 26, true);
+    const lExtraLen = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    const comp = bytes.slice(dataStart, dataStart + compSize);
+    if (method === 0) {
+      out[name] = comp;
+    } else if (method === 8) {
+      if (typeof DecompressionStream === "undefined") {
+        throw new Error("This browser cannot read compressed Excel files. Please try a newer browser, or import a CSV file.");
+      }
+      const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      out[name] = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else {
+      throw new Error("Unsupported compression in this Excel file.");
+    }
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+function xmlTextOf(xml, tag) {
+  // Concatenate all <tag>...</tag> text contents (handles rich text runs).
+  const re = new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "g");
+  let m, parts = [];
+  while ((m = re.exec(xml)) !== null) parts.push(m[1]);
+  return parts.join("");
+}
+function xmlUnesc(s) {
+  return String(s)
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(Number(n)))
+    .replace(/&amp;/g, "&");
+}
+async function parseXlsx(buffer) {
+  const files = await unzipEntries(buffer);
+  const dec = new TextDecoder();
+  const get = (name) => files[name] ? dec.decode(files[name]) : null;
+  let shared = [];
+  const ssXml = get("xl/sharedStrings.xml");
+  if (ssXml) {
+    const siRe = /<si>([\s\S]*?)<\/si>/g;
+    let m;
+    while ((m = siRe.exec(ssXml)) !== null) shared.push(xmlUnesc(xmlTextOf(m[1], "t")));
+  }
+  // Find the Entries sheet if present, else the first sheet.
+  let sheetPath = "xl/worksheets/sheet1.xml";
+  const wbXml = get("xl/workbook.xml");
+  const relsXml = get("xl/_rels/workbook.xml.rels");
+  if (wbXml && relsXml) {
+    const relMap = {};
+    const relRe = /<Relationship\b[^>]*>/g;
+    let rm;
+    while ((rm = relRe.exec(relsXml)) !== null) {
+      const idM = /\bId="([^"]+)"/.exec(rm[0]);
+      const tgM = /\bTarget="([^"]+)"/.exec(rm[0]);
+      if (idM && tgM) relMap[idM[1]] = tgM[1];
+    }
+    const sheetRe = /<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g;
+    let sm, firstPath = null;
+    while ((sm = sheetRe.exec(wbXml)) !== null) {
+      let target = relMap[sm[2]] || "";
+      if (target.charAt(0) === "/") target = target.slice(1);
+      else if (target.indexOf("xl/") !== 0) target = "xl/" + target;
+      if (!firstPath) firstPath = target;
+      if (xmlUnesc(sm[1]).trim().toLowerCase() === "entries") { sheetPath = target; firstPath = target; break; }
+    }
+    if (firstPath && sheetPath === "xl/worksheets/sheet1.xml" && !files[sheetPath]) sheetPath = firstPath;
+    else if (firstPath && wbXml.indexOf('name="Entries"') === -1) sheetPath = firstPath;
+  }
+  const sheet = get(sheetPath);
+  if (!sheet) throw new Error("No worksheet found in this Excel file.");
+  const rows = [];
+  const rowRe = /<row[^>]*>([\s\S]*?)<\/row>/g;
+  let rowM;
+  while ((rowM = rowRe.exec(sheet)) !== null) {
+    const cells = [];
+    const cellRe = /<c\s+([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+    let cellM;
+    while ((cellM = cellRe.exec(rowM[1])) !== null) {
+      const attrs = cellM[1];
+      const inner = cellM[2] || "";
+      const refM = /r="([A-Z]+)\d+"/.exec(attrs);
+      let col = cells.length;
+      if (refM) {
+        col = 0;
+        for (const ch of refM[1]) col = col * 26 + (ch.charCodeAt(0) - 64);
+        col -= 1;
+      }
+      const typeM = /t="([^"]+)"/.exec(attrs);
+      const t = typeM ? typeM[1] : "";
+      let value = "";
+      if (t === "inlineStr") value = xmlUnesc(xmlTextOf(inner, "t"));
+      else {
+        const vM = /<v>([\s\S]*?)<\/v>/.exec(inner);
+        const raw = vM ? xmlUnesc(vM[1]) : "";
+        if (t === "s") value = shared[Number(raw)] !== undefined ? shared[Number(raw)] : "";
+        else if (raw !== "" && !isNaN(Number(raw))) value = Number(raw);
+        else value = raw;
+      }
+      while (cells.length < col) cells.push("");
+      cells[col] = value;
+    }
+    rows.push(cells);
+  }
+  return rows;
+}
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = "", inQuotes = false;
+  const s = String(text).replace(/^\uFEFF/, "");
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (s[i + 1] === '"') { cell += '"'; i++; }
+        else inQuotes = false;
+      } else cell += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && s[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      rows.push(row); row = [];
+    } else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+/* ================= Export / Import ================= */
+const ENTRY_COLUMNS = ["Date", "Type", "Material", "Model", "Qty", "Unit", "Person", "Area", "Site", "Purpose", "Not in In list", "Note"];
+const STOCK_COLUMNS = ["Material", "Model", "Unit", "Received", "Used", "Given", "Remaining", "Last entry date", "Notes"];
+
+function entriesExportRows(list) {
+  const rows = [ENTRY_COLUMNS.slice()];
+  list.forEach((e) => rows.push([
+    String(e.entry_date).slice(0, 10), typeLabel(e.type), e.material || "", e.model || "",
+    Number(e.qty) || 0, e.unit || "Nos", e.person_name || "", e.area || "", e.site || "",
+    e.purpose || "", e.not_in_list ? "Yes" : "No", e.note || ""
+  ]));
+  return rows;
+}
+function stockExportRows(stock) {
+  const rows = [STOCK_COLUMNS.slice()];
+  stock.forEach((s) => rows.push([
+    s.material, s.model, s.unit, Number(s.received) || 0, Number(s.used) || 0, Number(s.given) || 0,
+    s.remaining === null ? "Not in In list" : Number(s.remaining),
+    String(s.lastDate).slice(0, 10), s.notes.join(" \u00b7 ")
+  ]));
+  return rows;
+}
+function downloadBlob(blob, filename) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function exportExcel(filename) {
+  // Rows follow exactly what is displayed: History monthwise order + filters,
+  // Current Stock selected sort + search.
+  const bytes = makeXlsxBytes([
+    { name: "Entries", rows: entriesExportRows(getDisplayedHistory()) },
+    { name: "Current Stock", rows: stockExportRows(getDisplayedStock()) }
+  ]);
+  downloadBlob(new Blob([bytes], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  }), filename);
+  showBanner("success", "Excel file downloaded.");
+}
+$("exportEntriesBtn").addEventListener("click", () => exportExcel("08-imd-material-entries.xlsx"));
+$("exportStockBtn").addEventListener("click", () => exportExcel("08-imd-current-stock.xlsx"));
+
+function excelSerialToISO(n) {
+  const ms = Math.round((Number(n) - 25569) * 86400 * 1000);
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return "";
+  return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getUTCDate()).padStart(2, "0");
+}
+function parseImportDate(v) {
+  if (typeof v === "number" && v > 20000 && v < 80000) return excelSerialToISO(v);
+  const s = String(v == null ? "" : v).trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+  m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(s);
+  if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+  return "";
+}
+function validateImportRows(rows) {
+  const valid = [];
+  const skipped = [];
+  if (!rows || !rows.length) return { valid, skipped: ["The file is empty."] };
+  const header = rows[0].map((h) => String(h == null ? "" : h).trim().toLowerCase());
+  const idx = {};
+  ["date","type","material","model","qty","unit","person","area","site","purpose","not in in list","note"]
+    .forEach((name) => { idx[name] = header.indexOf(name); });
+  if (idx.date === -1 || idx.type === -1 || idx.material === -1 || idx.qty === -1) {
+    return { valid, skipped: ["Header row must contain Date, Type, Material and Qty columns (use the exported Excel format)."] };
+  }
+  const cell = (r, name) => idx[name] === -1 ? "" : r[idx[name]];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || r.every((c) => c === "" || c === null || c === undefined)) continue;
+    const line = i + 1;
+    const date = parseImportDate(cell(r, "date"));
+    const typeRaw = String(cell(r, "type") || "").trim().toLowerCase();
+    const type = typeRaw.indexOf("receiv") === 0 ? "received"
+      : typeRaw.indexOf("used") === 0 ? "used"
+      : typeRaw.indexOf("given") === 0 ? "given" : "";
+    const material = String(cell(r, "material") || "").trim();
+    const qty = Number(cell(r, "qty"));
+    if (!date) { skipped.push("Row " + line + ": invalid date"); continue; }
+    if (!type) { skipped.push("Row " + line + ": type must be Received, Used or Given"); continue; }
+    if (!material) { skipped.push("Row " + line + ": material name is empty"); continue; }
+    if (!qty || qty <= 0) { skipped.push("Row " + line + ": quantity must be more than 0"); continue; }
+    const nilRaw = String(cell(r, "not in in list") || "").trim().toLowerCase();
+    valid.push({
+      type: type,
+      entry_date: date,
+      material: material,
+      model: String(cell(r, "model") || "").trim(),
+      qty: qty,
+      unit: String(cell(r, "unit") || "").trim() || "Nos",
+      person_name: String(cell(r, "person") || "").trim(),
+      area: type === "used" ? String(cell(r, "area") || "").trim() : "",
+      site: type === "given" ? String(cell(r, "site") || "").trim() : "",
+      purpose: type === "given" ? String(cell(r, "purpose") || "").trim() : "",
+      not_in_list: type === "received" ? false : (nilRaw === "yes" || nilRaw === "true" || nilRaw === "1"),
+      note: String(cell(r, "note") || "").trim()
+    });
+  }
+  return { valid, skipped };
 }
 
-$("exportEntriesBtn").addEventListener("click", () => {
-  const rows = [["Date", "Type", "Material", "Model", "Qty", "Unit", "Person", "Area", "Site", "Purpose", "Not in In list", "Note"]];
-  entries.slice().sort((a, b) => String(a.entry_date).localeCompare(String(b.entry_date)) || (a.id - b.id))
-    .forEach((e) => rows.push([
-      String(e.entry_date).slice(0, 10), typeLabel(e.type), e.material, e.model, e.qty, e.unit,
-      e.person_name, e.area, e.site, e.purpose, e.not_in_list ? "Yes" : "No", e.note
-    ]));
-  downloadCsv("08-imd-material-entries.csv", rows);
+$("importEntriesBtn").addEventListener("click", () => $("importFile").click());
+$("importStockBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", async () => {
+  const file = $("importFile").files && $("importFile").files[0];
+  $("importFile").value = "";
+  if (!file) return;
+  try {
+    let rows;
+    if (/\.csv$/i.test(file.name)) rows = parseCsv(await file.text());
+    else rows = await parseXlsx(await file.arrayBuffer());
+    const result = validateImportRows(rows);
+    if (!result.valid.length) {
+      showBanner("error", "No valid entries found in this file. " + result.skipped.slice(0, 3).join("; "));
+      return;
+    }
+    let msg = result.valid.length + (result.valid.length === 1 ? " entry" : " entries") +
+      " will be added to the existing records.";
+    if (result.skipped.length) {
+      msg += "\n\n" + result.skipped.length + " row(s) will be skipped:\n" +
+        result.skipped.slice(0, 8).join("\n") +
+        (result.skipped.length > 8 ? "\n...and " + (result.skipped.length - 8) + " more" : "");
+    }
+    const ok = await askConfirm("Import Excel", msg, "Import");
+    if (!ok) return;
+    await dbInsertEntries(result.valid);
+    if (!offlineMode) await loadData(); else renderAll();
+    showBanner("success", result.valid.length + " entries imported." + (offlineMode ? " (offline copy)" : ""));
+  } catch (err) {
+    showBanner("error", "Could not import this file: " + (err && err.message ? err.message : err));
+  }
 });
 
-$("exportStockBtn").addEventListener("click", () => {
-  const rows = [["Material", "Model", "Unit", "Received", "Used", "Given", "Remaining", "Last entry date", "Notes"]];
-  computeStock()
-    .sort((a, b) => a.material.localeCompare(b.material) || a.model.localeCompare(b.model))
-    .forEach((s) => rows.push([
-      s.material, s.model, s.unit, fmtQty(s.received), fmtQty(s.used), fmtQty(s.given),
-      s.remaining === null ? "Not in In list" : fmtQty(s.remaining),
-      String(s.lastDate).slice(0, 10), s.notes.join(" · ")
-    ]));
-  downloadCsv("08-imd-current-stock.csv", rows);
+/* ================= Master Reset ================= */
+function downloadBackupExcel() {
+  const allEntries = entries.slice().sort((a, b) =>
+    String(b.entry_date).localeCompare(String(a.entry_date)) || (b.id - a.id));
+  const allStock = computeStock().sort((a, b) =>
+    a.material.localeCompare(b.material) || a.model.localeCompare(b.model));
+  const bytes = makeXlsxBytes([
+    { name: "Entries", rows: entriesExportRows(allEntries) },
+    { name: "Current Stock", rows: stockExportRows(allStock) }
+  ]);
+  if (!bytes || !bytes.length) throw new Error("Backup file could not be created.");
+  downloadBlob(new Blob([bytes], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  }), "08-imd-material-backup-" + todayISO() + ".xlsx");
+}
+async function masterResetFlow() {
+  const ok = await askPassword("Master Reset",
+    "WARNING: This will clear ALL material records and photos (" + entries.length + " entries).\n" +
+    "An Excel backup file will download automatically before anything is cleared.\n\n" +
+    "Enter the password to continue.", "Reset All");
+  if (!ok) return false;
+  // Backup first; if it fails, abort before deleting anything.
+  downloadBackupExcel();
+  await dbClearAll();
+  expandedKey = null;
+  expandedMode = null;
+  revealedEntryId = null;
+  renderAll();
+  showBanner("success", "Backup downloaded. All records have been cleared.");
+  return true;
+}
+$("masterResetBtn").addEventListener("click", async () => {
+  try {
+    await masterResetFlow();
+  } catch (err) {
+    showBanner("error", "Master Reset stopped: " + (err && err.message ? err.message : err) +
+      ". Records were not cleared by this step.");
+  }
 });
 
 /* ================= Start ================= */
+try { localStorage.removeItem(OLD_UNLOCK_KEY); } catch (e) { /* ignore */ }
 resetForm("received");
 goToPage(0);
 let remembered = false;
